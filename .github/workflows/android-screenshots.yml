@@ -1,0 +1,48 @@
+name: Android UI smoke test and screenshots
+on:
+  push:
+    paths:
+      - '.github/workflows/android-screenshots.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.1.12297006 emulator"
+      - run: npm ci
+      - name: Build x86-64 emulator APK
+        working-directory: android
+        run: bash gradlew assembleRelease -PreactNativeArchitectures=x86_64
+      - name: Enable KVM on the disposable CI runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Launch and capture local-mode dashboard
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: bash scripts/emulator-smoke.sh
+      - uses: actions/upload-artifact@v5
+        with:
+          name: safevoice-emulator-screenshots
+          path: screenshots/
+          if-no-files-found: error
