@@ -59,7 +59,15 @@ APK output: `android/app/build/outputs/apk/release/app-release.apk`. Without cus
 
 ## Screenshots & acceptance tests
 
-Actual native screenshots must be captured on an Android device after build and permission checks. See [device validation checklist](docs/device-validation.md). No simulated screen image is presented as a real device screenshot.
+The following screenshot was captured from a real Android 35 emulator running the compiled release-mode app in local mode.
+
+<img src="docs/screenshots/dashboard.png" alt="SafeVoice safety dashboard on an Android emulator" width="320" />
+
+[Successful emulator launch and screenshot workflow](https://github.com/yashpotdukhe84/SAFEVOICE/actions/runs/51799403901)
+
+[Successful ARM64 QA APK build and downloadable artifact](https://github.com/yashpotdukhe84/SAFEVOICE/actions/runs/51798675823)
+
+Validation completed: three JavaScript contact/permission gate tests, nine native phrase-matching cases, TypeScript checks, Android release-mode APK compilation, and an Android emulator dashboard launch. Real SMS delivery, speech recognition and locked-screen background operation remain pending on physical hardware. See the [device validation checklist](docs/device-validation.md).
 
 ## Platform and privacy limits
 
