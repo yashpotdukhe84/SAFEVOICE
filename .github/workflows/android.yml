@@ -19,7 +19,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.1.12297006"
       - run: npm ci
       - run: npm test
       - run: mkdir -p /tmp/svtest && javac -d /tmp/svtest android/app/src/main/java/com/safevoice/EmergencyPhrase.java scripts/EmergencyPhraseTest.java && java -cp /tmp/svtest EmergencyPhraseTest
