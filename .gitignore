@@ -73,3 +73,9 @@ yarn-error.log
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+
+# Local Firebase and production signing configuration
+android/app/google-services.json
+ios/**/GoogleService-Info.plist
+*.jks
+*.keystore

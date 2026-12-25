@@ -1,0 +1,35 @@
+name: Android QA APK
+on:
+  push:
+    branches: [main, recovery/safevoice]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006"
+      - run: npm ci
+      - run: npm test
+      - run: mkdir -p /tmp/svtest && javac -d /tmp/svtest android/app/src/main/java/com/safevoice/EmergencyPhrase.java scripts/EmergencyPhraseTest.java && java -cp /tmp/svtest EmergencyPhraseTest
+      - run: npm run typecheck
+      - name: Build release-mode QA APK (debug signing)
+        working-directory: android
+        run: bash gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+      - uses: actions/upload-artifact@v4
+        with:
+          name: safevoice-qa-release-arm64
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

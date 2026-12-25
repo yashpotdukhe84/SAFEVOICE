@@ -1,119 +1,47 @@
-import React, { useState, useEffect } from 'react';
-import { StatusBar, PermissionsAndroid, Platform } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
-import { createStackNavigator } from '@react-navigation/stack';
-import auth from '@react-native-firebase/auth';
+import React, {useEffect, useState} from 'react';
+import {ActivityIndicator, Alert, Pressable, StatusBar, Text, TextInput} from 'react-native';
+import {SafeAreaProvider, SafeAreaView} from 'react-native-safe-area-context';
+import {getApps} from '@react-native-firebase/app';
+import {getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, FirebaseAuthTypes} from '@react-native-firebase/auth';
+import SafetyScreen, {styles} from './src/screens/SafetyScreen';
 
-import SplashScreen from './src/screens/SplashScreen';
-import PermissionsScreen from './src/screens/PermissionsScreen';
-import AuthNavigator from './src/navigation/AuthNavigator';
-import MainNavigator from './src/navigation/MainNavigator';
-import { COLORS } from './src/theme/colors';
+function Root() {
+  const [configured, setConfigured] = useState<boolean | null>(null);
+  const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
 
-const RootStack = createStackNavigator();
-
-const REQUIRED_PERMISSIONS = [
-  PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-  PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-  PermissionsAndroid.PERMISSIONS.SEND_SMS,
-  PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
-];
-
-const App = () => {
-  const [initializing, setInitializing] = useState(true);
-  const [user, setUser] = useState(null);
-  const [showSplash, setShowSplash] = useState(true);
-  const [allPermissionsGranted, setAllPermissionsGranted] = useState(false);
-  const [permissionsChecked, setPermissionsChecked] = useState(false);
-
-  // Auth state listener
   useEffect(() => {
-    const subscriber = auth().onAuthStateChanged((currentUser) => {
-      setUser(currentUser);
-      if (initializing) setInitializing(false);
-    });
-    return subscriber;
-  }, []);
-
-  // Splash screen timer
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowSplash(false);
-    }, 3000);
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Check permissions on mount and when user changes
-  useEffect(() => {
-    if (user && Platform.OS === 'android') {
-      checkAllPermissions();
-    } else if (!user) {
-      setPermissionsChecked(false);
-      setAllPermissionsGranted(false);
-    }
-  }, [user]);
-
-  const checkAllPermissions = async () => {
     try {
-      const results = await Promise.all(
-        REQUIRED_PERMISSIONS.map(p => PermissionsAndroid.check(p)),
-      );
-      const allGranted = results.every(r => r === true);
-      setAllPermissionsGranted(allGranted);
-    } catch (error) {
-      console.error('Permission check error:', error);
-      setAllPermissionsGranted(false);
-    }
-    setPermissionsChecked(true);
+      if (!getApps().length) {setConfigured(false); return;}
+      return onAuthStateChanged(getAuth(), account => {setUser(account); setConfigured(true);});
+    } catch {setConfigured(false);}
+  }, []);
+
+  const submit = async (create: boolean) => {
+    if (!email.trim() || password.length < 6) {Alert.alert('Check credentials', 'Enter an email and a password of at least six characters.'); return;}
+    setBusy(true);
+    try {
+      if (create) await createUserWithEmailAndPassword(getAuth(), email.trim(), password);
+      else await signInWithEmailAndPassword(getAuth(), email.trim(), password);
+      setPassword('');
+    } catch (e) {Alert.alert('Authentication failed', String(e));}
+    finally {setBusy(false);}
   };
+  if (configured === null) return <ActivityIndicator color="#72e3c8" style={{flex: 1}}/>;
+  if (!configured) return <SafetyScreen uid="local" key="local"/>;
+  if (user) return <SafetyScreen key={user.uid} uid={user.uid} onSignOut={() => {signOut(getAuth()).catch(e => Alert.alert('Sign out failed', String(e)));}}/>;
+  return <SafeAreaView style={styles.content}>
+    <Text style={styles.brand}>SAFEVOICE</Text>
+    <Text style={styles.title}>Sign in</Text>
+    <TextInput style={styles.input} placeholder="Email" placeholderTextColor="#8ba0aa" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address"/>
+    <TextInput style={styles.input} placeholder="Password" placeholderTextColor="#8ba0aa" value={password} onChangeText={setPassword} secureTextEntry/>
+    <Pressable disabled={busy} style={styles.button} onPress={() => {void submit(false);}}><Text style={styles.buttonText}>Sign in</Text></Pressable>
+    <Pressable disabled={busy} onPress={() => {void submit(true);}}><Text style={styles.link}>Create account</Text></Pressable>
+  </SafeAreaView>;
+}
 
-  if (initializing || showSplash) {
-    return <SplashScreen />;
-  }
-
-  return (
-    <NavigationContainer
-      theme={{
-        dark: true,
-        colors: {
-          primary: COLORS.primary,
-          background: COLORS.background,
-          card: COLORS.card,
-          text: COLORS.textPrimary,
-          border: COLORS.glassBorder,
-          notification: COLORS.danger,
-        },
-        fonts: {
-          regular: {fontFamily: 'System', fontWeight: '400'},
-          medium: {fontFamily: 'System', fontWeight: '500'},
-          bold: {fontFamily: 'System', fontWeight: '700'},
-          heavy: {fontFamily: 'System', fontWeight: '800'},
-        },
-      }}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.background} />
-      <RootStack.Navigator screenOptions={{ headerShown: false }}>
-        {user ? (
-          allPermissionsGranted ? (
-            <RootStack.Screen name="Main" component={MainNavigator} />
-          ) : (
-            <>
-              <RootStack.Screen name="Permissions">
-                {(props) => (
-                  <PermissionsScreen
-                    {...props}
-                    onPermissionsGranted={() => setAllPermissionsGranted(true)}
-                  />
-                )}
-              </RootStack.Screen>
-              <RootStack.Screen name="Main" component={MainNavigator} />
-            </>
-          )
-        ) : (
-          <RootStack.Screen name="Auth" component={AuthNavigator} />
-        )}
-      </RootStack.Navigator>
-    </NavigationContainer>
-  );
-};
-
-export default App;
+export default function App() {
+  return <SafeAreaProvider><SafeAreaView style={{flex: 1, backgroundColor: '#0b1823'}}><StatusBar barStyle="light-content" backgroundColor="#0b1823"/><Root/></SafeAreaView></SafeAreaProvider>;
+}
